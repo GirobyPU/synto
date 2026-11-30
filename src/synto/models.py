@@ -44,11 +44,15 @@ class Concept(BaseModel):
     """A concept extracted from a raw note, with optional surface-form aliases."""
 
     name: str = Field(description="Canonical concept name")
+
     aliases: list[str] = Field(
         default_factory=list,
         description=(
-            "3-5 short surface forms a writer uses in running text "
-            "(abbreviations, short names, translations). Empty list if none."
+            "Semantically equivalent names, abbreviations, acronyms "
+            "or translations referring to the same entity. "
+            "Exclude broader, narrower and related concepts. "
+            "Do not repeat the canonical name. "
+            "Empty list if none."
         ),
     )
 

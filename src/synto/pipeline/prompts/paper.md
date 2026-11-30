@@ -10,3 +10,21 @@ Focus on extracting:
 7. Future work or open problems identified
 
 When identifying relations between concepts, use these predicates: extends, disagrees_with, replicates, improves_on, cites.
+
+Scientific concept identity:
+
+Aliases must identify exactly the same scientific entity.
+
+Do not treat the following as aliases:
+- Disease stages or subtypes.
+- Experimental disease models.
+- Biomarkers or molecular targets.
+- Related biological mechanisms.
+- Broader or narrower scientific categories.
+- Patient populations or clinical outcomes.
+
+Examples:
+- Alzheimer's disease and AD: valid aliases.
+- Alzheimer's disease and amyloid-beta: not aliases.
+- Ginkgo biloba extract and EGb 761: not aliases.
+- Dementia and cognitive impairment: not aliases.

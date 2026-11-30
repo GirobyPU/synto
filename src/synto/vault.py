@@ -175,7 +175,25 @@ def ensure_wikilinks(content: str, targets: list[str]) -> str:
         # "[[TCPIP|TCP/IP]]" → TCPIP.md). Escape the replacement: the raw title may contain a
         # backslash (LaTeX like \int) that re.sub would otherwise read as a group reference.
         repl = f"[[{safe_target}|{target}]]" if safe_target != target else f"[[{safe_target}]]"
-        masked = pattern.sub(repl.replace("\\", "\\\\"), masked, count=1)
+        #masked = pattern.sub(repl.replace("\\", "\\\\"), masked, count=1)
+
+        link_spans = [
+            m.span()
+            for m in re.finditer(r"\[\[[^\]]+\]\]", masked)
+        ]
+
+        for match in pattern.finditer(masked):
+            start, end = match.span()
+
+            if any(
+                start < link_end and end > link_start
+                for link_start, link_end in link_spans
+            ):
+                continue
+
+            masked = masked[:start] + repl + masked[end:]
+            break
+
 
     masked = re.sub(r"\x00H(\d+)\x00", lambda m: headings[int(m.group(1))], masked)
     return _restore_code_blocks(masked, spans)

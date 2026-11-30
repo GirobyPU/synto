@@ -2407,10 +2407,19 @@ class StateDB:
                     (entity_id, source_path, name),
                 )
                 now = datetime.now().isoformat()
+
+
                 self._conn.execute(
-                    """INSERT OR IGNORE INTO knowledge_items
-                       (name, kind, subtype, status, confidence, created_at, updated_at)
-                       VALUES (?, 'concept', NULL, 'confirmed', 1.0, ?, ?)""",
+                    """INSERT INTO knowledge_items
+                        (name, kind, subtype, status, confidence, created_at, updated_at)
+                    VALUES (?, 'concept', NULL, 'confirmed', 1.0, ?, ?)
+                    ON CONFLICT(name) DO UPDATE SET
+                        kind='concept',
+                        subtype=NULL,
+                        status='confirmed',
+                        confidence=1.0,
+                        updated_at=excluded.updated_at
+                    WHERE knowledge_items.status='candidate'""",
                     (name, now, now),
                 )
         self._ensure_compile_state_rows(source_path)
@@ -2476,9 +2485,16 @@ class StateDB:
                     (entity_id, source_path, name),
                 )
                 self._conn.execute(
-                    """INSERT OR IGNORE INTO knowledge_items
-                           (name, kind, subtype, status, confidence, created_at, updated_at)
-                       VALUES (?, 'concept', NULL, 'confirmed', 1.0, ?, ?)""",
+                    """INSERT INTO knowledge_items
+                        (name, kind, subtype, status, confidence, created_at, updated_at)
+                    VALUES (?, 'concept', NULL, 'confirmed', 1.0, ?, ?)
+                    ON CONFLICT(name) DO UPDATE SET
+                        kind='concept',
+                        subtype=NULL,
+                        status='confirmed',
+                        confidence=1.0,
+                        updated_at=excluded.updated_at
+                    WHERE knowledge_items.status='candidate'""",
                     (name, now, now),
                 )
                 self._conn.execute(
@@ -4484,7 +4500,11 @@ class StateDB:
                        subtype=excluded.subtype,
                        status=excluded.status,
                        confidence=max(knowledge_items.confidence, excluded.confidence),
-                       updated_at=excluded.updated_at""",
+                        updated_at=excluded.updated_at
+                        WHERE NOT (
+                            excluded.status = 'candidate'
+                            AND knowledge_items.status IN ('confirmed', 'ignored')
+                        )""",
                 (
                     record.name,
                     record.kind,
