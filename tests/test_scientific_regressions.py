@@ -118,3 +118,54 @@ def test_preserve_concept_with_unilateral_alias():
     result = _dedup_by_shared_alias([a, b])
 
     assert [c.name for c in result] == ["Amyloid-beta", "APP"]
+
+def test_blessed_alias_provides_evidence():
+    from synto.models import Concept, AnalysisResult
+    from synto.pipeline.ingest import _filter_concept_candidates
+
+    result = AnalysisResult(
+        summary="Study of Aβ aggregation.",
+        concepts=[Concept(name="amyloid-beta", aliases=[])],
+        suggested_topics=[],
+        quality="medium",
+    )
+
+    kept = _filter_concept_candidates(
+        result.concepts,
+        result,
+        "This study investigates Aβ aggregation.",
+        blessed_alias_map={"aβ": "amyloid-beta"},
+    )
+
+    assert [c.name for c in kept] == ["amyloid-beta"]
+
+
+def test_blessed_alias_requires_evidence():
+    from synto.models import Concept, AnalysisResult
+    from synto.pipeline.ingest import _filter_concept_candidates
+
+    result = AnalysisResult(
+        summary="Study of oxidative stress.",
+        concepts=[Concept(name="amyloid-beta", aliases=[])],
+        suggested_topics=[],
+        quality="medium",
+    )
+
+    kept = _filter_concept_candidates(
+        result.concepts,
+        result,
+        "This study investigates oxidative stress.",
+        blessed_alias_map={"aβ": "amyloid-beta"},
+    )
+
+    assert kept == []
+
+def test_evidence_requires_complete_term():
+    from synto.pipeline.ingest import _has_title_or_body_evidence
+
+    assert _has_title_or_body_evidence("Aβ", "Aβ aggregation")
+    assert _has_title_or_body_evidence("APP", "APP expression")
+
+    assert not _has_title_or_body_evidence("Aβ", "Aβ42 aggregation")
+    assert not _has_title_or_body_evidence("APP", "application")
+    assert not _has_title_or_body_evidence("IL-1", "IL-10 expression")    

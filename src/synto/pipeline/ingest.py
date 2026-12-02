@@ -800,15 +800,40 @@ def _is_noise_concept(text: str) -> bool:
     return False
 
 
-def _has_title_or_body_evidence(concept_name: str, body: str, path_name: str = "") -> bool:
+
+
+
+def _has_title_or_body_evidence(
+    concept_name: str,
+    body: str,
+    path_name: str = "",
+) -> bool:
     key = _concept_key(concept_name)
     if not key:
         return False
+
     haystack_key = _concept_key(f"{path_name} {body}")
-    if key in haystack_key:
+
+    def contains_term(term: str) -> bool:
+        return bool(
+            re.search(
+                rf"(?<!\w){re.escape(term)}(?!\w)",
+                haystack_key,
+            )
+        )
+
+    if contains_term(key):
         return True
+
     base_key = _concept_key(_base_concept_name(concept_name))
-    return bool(base_key and base_key != key and base_key in haystack_key)
+
+    return bool(
+        base_key
+        and base_key != key
+        and contains_term(base_key)
+    )
+
+
 
 
 def _filter_concept_candidates(
@@ -816,26 +841,48 @@ def _filter_concept_candidates(
     result: AnalysisResult,
     body: str,
     path_name: str = "",
+    *,
+    blessed_alias_map: dict[str, str] | None = None,
 ) -> list[Concept]:
     """Conservatively drop weak LLM concepts before canonical normalization."""
+    blessed_alias_map = blessed_alias_map or {}
     filtered: list[Concept] = []
+
     for concept in concepts:
         name = _clean_concept_text(concept.name)
+
         if not name or _is_noise_concept(name):
             continue
-        has_evidence = _has_title_or_body_evidence(name, body, path_name)
+
+        has_evidence = _has_title_or_body_evidence(
+            name, body, path_name
+        )
+
         if result.quality in ("low", "medium") and not has_evidence:
-            # Translated concept names may not appear in the source body; check validated
-            # aliases (e.g., the native-language surface form returned as the first alias).
-            # Guard with _validate_aliases + _is_noise_concept to prevent generic aliases
-            # ("document", "file") from rescuing hallucinated concepts.
+
             validated_aliases = [
-                a for a in _validate_aliases(name, concept.aliases) if not _is_noise_concept(a)
+                a for a in _validate_aliases(name, concept.aliases)
+                if not _is_noise_concept(a)
             ]
-            if not any(_has_title_or_body_evidence(a, body, path_name) for a in validated_aliases):
+
+            # Include aliases previously confirmed by the user.
+            trusted_aliases = [
+                alias
+                for alias, canonical in blessed_alias_map.items()
+                if _concept_key(canonical) == _concept_key(name)
+                and not _is_noise_concept(alias)
+            ]
+
+            if not any(
+                _has_title_or_body_evidence(a, body, path_name)
+                for a in validated_aliases + trusted_aliases
+            ):
                 continue
+
         filtered.append(concept)
+
     return filtered
+
 
 
 def _dedup_by_shared_alias(candidates: list[Concept]) -> list[Concept]:
@@ -856,6 +903,9 @@ def _dedup_by_shared_alias(candidates: list[Concept]) -> list[Concept]:
             result.append(concept)
 
     return result
+
+
+
 
 
 def _validate_aliases(canonical: str, raw_aliases: list[str]) -> list[str]:
@@ -1748,7 +1798,15 @@ def ingest_note(
     blessed_alias_map = db.list_blessed_alias_map()
     quality_cap = {"high": max_concepts, "medium": min(max_concepts, 4), "low": 2}
     effective_max = quality_cap.get(result.quality or "low", max_concepts)
-    filtered_candidates = _filter_concept_candidates(result.concepts, result, body, path.name)
+
+    filtered_candidates = _filter_concept_candidates(
+        result.concepts,
+        result,
+        body,
+        path.name,
+        blessed_alias_map=blessed_alias_map,
+    )
+    
     concept_candidates = _dedup_by_shared_alias(filtered_candidates[:effective_max])
     if not concept_candidates:
         concept_candidates = _suggested_topic_candidates(result, body, path.name)[:3]
