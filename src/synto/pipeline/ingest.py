@@ -864,7 +864,8 @@ def _validate_aliases(canonical: str, raw_aliases: list[str]) -> list[str]:
         if len(a) < 2:
             continue
         if len(a) <= 3 and not a.isupper():
-            continue
+            if not any(c.isupper() for c in a):
+                continue
         if a.lower() in _STOPWORDS:
             continue
         seen.add(a.lower())

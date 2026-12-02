@@ -100,3 +100,10 @@ def test_candidate_promotion_preserves_mentions(db, method_name):
     assert item.subtype is None
     assert item.confidence == 1.0
     assert len(db.get_item_mentions(name)) == 1
+
+def test_preserve_short_scientific_alias():
+    from synto.pipeline.ingest import _validate_aliases
+
+    result = _validate_aliases("amyloid-beta", ["Aβ"])
+
+    assert result == ["Aβ"]
