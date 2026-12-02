@@ -839,16 +839,22 @@ def _filter_concept_candidates(
 
 
 def _dedup_by_shared_alias(candidates: list[Concept]) -> list[Concept]:
-    """Drop candidates whose name is already an alias of an earlier candidate."""
-    seen_aliases: set[str] = set()
+    """Deduplicate concepts only when alias recognition is reciprocal."""
     result: list[Concept] = []
+
     for concept in candidates:
         key = _concept_key(concept.name)
-        if key in seen_aliases:
-            continue
-        result.append(concept)
-        for alias in concept.aliases:
-            seen_aliases.add(_concept_key(alias))
+        alias_keys = {_concept_key(a) for a in concept.aliases}
+
+        duplicate = any(
+            key in {_concept_key(a) for a in previous.aliases}
+            and _concept_key(previous.name) in alias_keys
+            for previous in result
+        )
+
+        if not duplicate:
+            result.append(concept)
+
     return result
 
 

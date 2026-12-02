@@ -107,3 +107,14 @@ def test_preserve_short_scientific_alias():
     result = _validate_aliases("amyloid-beta", ["Aβ"])
 
     assert result == ["Aβ"]
+
+def test_preserve_concept_with_unilateral_alias():
+    from synto.models import Concept
+    from synto.pipeline.ingest import _dedup_by_shared_alias
+
+    a = Concept(name="Amyloid-beta", aliases=["APP"])
+    b = Concept(name="APP", aliases=[])
+
+    result = _dedup_by_shared_alias([a, b])
+
+    assert [c.name for c in result] == ["Amyloid-beta", "APP"]
